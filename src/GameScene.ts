@@ -10,6 +10,8 @@ import {
 import { updateWander } from "./systems/wander";
 import { updateCamera } from "./systems/camera";
 import { updateTargetMovement } from "./systems/movement";
+import { updateConstruction } from "./systems/construction";
+import { updateAnimations } from "./systems/animation";
 
 const unitSize = { width: 16, height: 16 };
 const tileSize = 16;
@@ -49,18 +51,8 @@ export class GameScene implements Scene {
     updateWander(this.world, dt);
     updateTargetMovement(this.world, dt);
     updateCamera(this.world);
-
-    this.world.each([Sprite, Construction], (_, s, c) => {
-      const previousFrame = Math.floor(c.completion * (s.frameCount - 1));
-      c.completion = Math.min(1, c.completion + 0.005);
-      const nextFrame = Math.floor(c.completion * (s.frameCount - 1));
-      // Construction sprites run at one frame per second of animation time.
-      s.update(nextFrame - previousFrame);
-    });
-
-    this.world.each([Sprite, MovementTarget], (_, s) => {
-      s.update(dt);
-    });
+    updateConstruction(this.world, dt);
+    updateAnimations(this.world, dt);
   }
 
   render(ctx: CanvasRenderingContext2D): void {
@@ -69,6 +61,24 @@ export class GameScene implements Scene {
     const top = this.camera.y - this.height / 2;
     ctx.translate(-left, -top);
 
+    this.renderGround(ctx, left, top);
+
+    this.world.each([Sprite, Position], (e, s, p) => {
+      const t = this.world.get(e, MovementTarget);
+      const flipX = t !== undefined && t.x < p.x;
+      s.render(ctx, p.x - unitSize.width / 2, p.y - unitSize.height / 2, {
+        flipX,
+      });
+    });
+
+    ctx.restore();
+  }
+
+  private renderGround(
+    ctx: CanvasRenderingContext2D,
+    left: number,
+    top: number,
+  ): void {
     for (
       let row = Math.floor(top / tileSize);
       row * tileSize < top + this.height;
@@ -86,16 +96,6 @@ export class GameScene implements Scene {
         tile.render(ctx, col * tileSize, row * tileSize);
       }
     }
-
-    this.world.each([Sprite, Position], (e, s, p) => {
-      const t = this.world.get(e, MovementTarget);
-      const flipX = t !== undefined && t.x < p.x;
-      s.render(ctx, p.x - unitSize.width / 2, p.y - unitSize.height / 2, {
-        flipX,
-      });
-    });
-
-    ctx.restore();
   }
 
   onPointerDown(x: number, y: number): void {
