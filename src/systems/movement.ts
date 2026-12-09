@@ -6,7 +6,10 @@ const movementSpeed = 16;
 export function updateTargetMovement(world: World, dt: number) {
   const arrivedUnits: { e: Entity, t: MovementTarget }[] = [];
 
-  world.each([Position, MovementTarget], (e, p, t) => {
+  world.each([Position, MovementTarget], moveUnitTowardsTarget);
+  removeTargetFromArrivedUnits();
+
+  function moveUnitTowardsTarget(e: Entity, p: Position, t: MovementTarget) {
     const dx = t.x - p.x;
     const dy = t.y - p.y;
     const length = Math.hypot(dx, dy);
@@ -23,9 +26,11 @@ export function updateTargetMovement(world: World, dt: number) {
     const vy = movementDistance * dy / length;
     p.x += vx;
     p.y += vy;
-  });
+  }
 
-  for (const u of arrivedUnits) {
-    world.remove(u.e, u.t);
+  function removeTargetFromArrivedUnits() {
+    for (const u of arrivedUnits) {
+      world.remove(u.e, u.t);
+    }
   }
 }

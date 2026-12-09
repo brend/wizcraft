@@ -61,8 +61,10 @@ export class GameScene implements Scene {
       }
     }
 
-    this.world.each([Sprite, Position], (_, s, p) => {
-      s.render(ctx, p.x - unitSize.width / 2, p.y - unitSize.height / 2);
+    this.world.each([Sprite, Position], (e, s, p) => {
+      const t = this.world.get(e, MovementTarget);
+      const flipX = t !== undefined && t.x < p.x;
+      s.render(ctx, p.x - unitSize.width / 2, p.y - unitSize.height / 2, { flipX });
     });
 
     ctx.restore();
