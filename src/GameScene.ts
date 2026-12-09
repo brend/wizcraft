@@ -1,14 +1,19 @@
-import { Sprite, World, type Scene } from "@waldrumpus/orb";
+import { Entity, Sprite, World, type Scene } from "@waldrumpus/orb";
 import { createOrk } from "./entities";
-import { Camera, Construction, Position, Unit } from "./components";
+import { Camera, Construction, MovementTarget, Position, Unit } from "./components";
 import { updateWander } from "./systems/wander";
 import { updateCamera } from "./systems/camera";
+import { updateTargetMovement } from "./systems/movement";
 
 const unitSize = { width: 16, height: 16 };
+const tileSize = 16;
 
 export class GameScene implements Scene {
   private readonly world = new World();
+  private readonly dirt = new Sprite("assets/Ground-2.png");
+  private readonly grassEdge = new Sprite("assets/Ground-1.png");
   private camera = new Camera();
+  private hero: Entity;
 
   constructor(
     private readonly width: number,
@@ -18,12 +23,13 @@ export class GameScene implements Scene {
     this.world.create(new Sprite("assets/Wizard.png", 4), new Position(width / 4, height / 2));
     this.world.create(new Sprite("assets/Wizard.png", 4), new Position(width/2, height/4));
 
-    const ork = createOrk(this.world, width / 2, height / 2);
-    this.world.add(ork, this.camera);
+    this.hero = createOrk(this.world, width / 2, height / 2);
+    this.world.add(this.hero, this.camera);
   }
 
   update(dt: number): void {
     updateWander(this.world, dt);
+    updateTargetMovement(this.world, dt);
     updateCamera(this.world);
 
     this.world.each([Sprite, Construction], (_, s, c) => {
@@ -33,14 +39,27 @@ export class GameScene implements Scene {
       // Construction sprites run at one frame per second of animation time.
       s.update(nextFrame - previousFrame);
     });
+
+    this.world.each([Sprite, MovementTarget], (_, s) => {
+      s.update(dt);
+    })
   }
 
   render(ctx: CanvasRenderingContext2D): void {
     ctx.save();
-    ctx.translate(
-      this.width  / 2 - this.camera.x,
-      this.height / 2 - this.camera.y
-    );
+    const left = this.camera.x - this.width / 2;
+    const top = this.camera.y - this.height / 2;
+    ctx.translate(-left, -top);
+
+    for (let row = Math.floor(top / tileSize); row * tileSize < top + this.height; row++) {
+      for (let col = Math.floor(left / tileSize); col * tileSize < left + this.width; col++) {
+        // Group neighboring grass edges into short strips fixed in world space.
+        const strip = Math.floor((col + row) / 3);
+        const hash = Math.imul(strip, 73856093) ^ Math.imul(row, 19349663);
+        const tile = (hash >>> 0) % 7 === 0 ? this.grassEdge : this.dirt;
+        tile.render(ctx, col * tileSize, row * tileSize);
+      }
+    }
 
     this.world.each([Sprite, Position], (_, s, p) => {
       s.render(ctx, p.x - unitSize.width / 2, p.y - unitSize.height / 2);
@@ -53,10 +72,17 @@ export class GameScene implements Scene {
     const worldX = x - this.width / 2 + this.camera.x;
     const worldY = y - this.height / 2 + this.camera.y;
 
-    this.world.create(
-      new Sprite("assets/House.png", 4, 1),
-      new Position(worldX, worldY),
-      new Construction(),
-    );
+    const existingMovement = this.world.get(this.hero, MovementTarget);
+    if (existingMovement) {
+      existingMovement.x = worldX;
+      existingMovement.y = worldY;
+    } else {
+      this.world.add(this.hero, new MovementTarget(worldX, worldY));
+    }
+    // this.world.create(
+    //   new Sprite("assets/House.png", 4, 1),
+    //   new Position(worldX, worldY),
+    //   new Construction(),
+    // );
   }
 }

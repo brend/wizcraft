@@ -4,6 +4,10 @@ export class Position {
   constructor(public x = 0, public y = 0) { }
 }
 
+export class MovementTarget {
+  constructor(public x: number, public y: number) { }
+}
+
 export class Wander {
   heading = Math.random() * Math.PI * 2;
   turnRate = 0;       // radians per second

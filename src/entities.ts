@@ -6,6 +6,5 @@ export function createOrk(world: World, x: number, y: number) {
     new Sprite("assets/Ork.png", 2),
     new Position(x, y),
     new Unit(),
-    new Wander(),
   );
 }
