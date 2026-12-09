@@ -27,9 +27,11 @@ export class GameScene implements Scene {
     updateCamera(this.world);
 
     this.world.each([Sprite, Construction], (_, s, c) => {
-      c.completion += 0.005;
-      if (c.completion > 1) c.completion = 1;
-      s.frame = Math.floor(c.completion * (s.frameCount - 1));
+      const previousFrame = Math.floor(c.completion * (s.frameCount - 1));
+      c.completion = Math.min(1, c.completion + 0.005);
+      const nextFrame = Math.floor(c.completion * (s.frameCount - 1));
+      // Construction sprites run at one frame per second of animation time.
+      s.update(nextFrame - previousFrame);
     });
   }
 
@@ -52,7 +54,7 @@ export class GameScene implements Scene {
     const worldY = y - this.height / 2 + this.camera.y;
 
     this.world.create(
-      new Sprite("assets/House.png", 4),
+      new Sprite("assets/House.png", 4, 1),
       new Position(worldX, worldY),
       new Construction(),
     );
