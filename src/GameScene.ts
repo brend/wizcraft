@@ -1,6 +1,12 @@
 import { Entity, Sprite, World, type Scene } from "@waldrumpus/orb";
 import { createOrk } from "./entities";
-import { Camera, Construction, MovementTarget, Position, Unit } from "./components";
+import {
+  Camera,
+  Construction,
+  MovementTarget,
+  Position,
+  Unit,
+} from "./components";
 import { updateWander } from "./systems/wander";
 import { updateCamera } from "./systems/camera";
 import { updateTargetMovement } from "./systems/movement";
@@ -8,20 +14,32 @@ import { updateTargetMovement } from "./systems/movement";
 const unitSize = { width: 16, height: 16 };
 const tileSize = 16;
 
+type Command = "move" | "build";
+
 export class GameScene implements Scene {
   private readonly world = new World();
   private readonly dirt = new Sprite("assets/Ground-2.png");
   private readonly grassEdge = new Sprite("assets/Ground-1.png");
   private camera = new Camera();
   private hero: Entity;
+  private command: Command = "move";
 
   constructor(
     private readonly width: number,
     private readonly height: number,
   ) {
-    this.world.create(new Sprite("assets/Wizard.png", 4), new Position(width / 2, height / 2));
-    this.world.create(new Sprite("assets/Wizard.png", 4), new Position(width / 4, height / 2));
-    this.world.create(new Sprite("assets/Wizard.png", 4), new Position(width/2, height/4));
+    this.world.create(
+      new Sprite("assets/Wizard.png", 4),
+      new Position(width / 2, height / 2),
+    );
+    this.world.create(
+      new Sprite("assets/Wizard.png", 4),
+      new Position(width / 4, height / 2),
+    );
+    this.world.create(
+      new Sprite("assets/Wizard.png", 4),
+      new Position(width / 2, height / 4),
+    );
 
     this.hero = createOrk(this.world, width / 2, height / 2);
     this.world.add(this.hero, this.camera);
@@ -42,7 +60,7 @@ export class GameScene implements Scene {
 
     this.world.each([Sprite, MovementTarget], (_, s) => {
       s.update(dt);
-    })
+    });
   }
 
   render(ctx: CanvasRenderingContext2D): void {
@@ -51,8 +69,16 @@ export class GameScene implements Scene {
     const top = this.camera.y - this.height / 2;
     ctx.translate(-left, -top);
 
-    for (let row = Math.floor(top / tileSize); row * tileSize < top + this.height; row++) {
-      for (let col = Math.floor(left / tileSize); col * tileSize < left + this.width; col++) {
+    for (
+      let row = Math.floor(top / tileSize);
+      row * tileSize < top + this.height;
+      row++
+    ) {
+      for (
+        let col = Math.floor(left / tileSize);
+        col * tileSize < left + this.width;
+        col++
+      ) {
         // Group neighboring grass edges into short strips fixed in world space.
         const strip = Math.floor((col + row) / 3);
         const hash = Math.imul(strip, 73856093) ^ Math.imul(row, 19349663);
@@ -64,7 +90,9 @@ export class GameScene implements Scene {
     this.world.each([Sprite, Position], (e, s, p) => {
       const t = this.world.get(e, MovementTarget);
       const flipX = t !== undefined && t.x < p.x;
-      s.render(ctx, p.x - unitSize.width / 2, p.y - unitSize.height / 2, { flipX });
+      s.render(ctx, p.x - unitSize.width / 2, p.y - unitSize.height / 2, {
+        flipX,
+      });
     });
 
     ctx.restore();
@@ -74,17 +102,43 @@ export class GameScene implements Scene {
     const worldX = x - this.width / 2 + this.camera.x;
     const worldY = y - this.height / 2 + this.camera.y;
 
+    switch (this.command) {
+      case "build":
+        this.buildAt(worldX, worldY);
+        break;
+      case "move":
+        this.moveTo(worldX, worldY);
+        break;
+    }
+  }
+
+  moveTo(x: number, y: number): void {
     const existingMovement = this.world.get(this.hero, MovementTarget);
     if (existingMovement) {
-      existingMovement.x = worldX;
-      existingMovement.y = worldY;
+      existingMovement.x = x;
+      existingMovement.y = x;
     } else {
-      this.world.add(this.hero, new MovementTarget(worldX, worldY));
+      this.world.add(this.hero, new MovementTarget(x, y));
     }
-    // this.world.create(
-    //   new Sprite("assets/House.png", 4, 1),
-    //   new Position(worldX, worldY),
-    //   new Construction(),
-    // );
+  }
+
+  buildAt(x: number, y: number): void {
+    this.world.create(
+      new Sprite("assets/House.png", 4, 1),
+      new Position(x, y),
+      new Construction(),
+    );
+  }
+
+  onKeyDown(e: KeyboardEvent): void {
+    switch (e.code) {
+      case "KeyB":
+        this.toggleBuildMode();
+        break;
+    }
+  }
+
+  toggleBuildMode(): void {
+    this.command = this.command === "build" ? "move" : "build";
   }
 }
