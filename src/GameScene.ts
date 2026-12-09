@@ -57,11 +57,10 @@ export class GameScene implements Scene {
 
   render(ctx: CanvasRenderingContext2D): void {
     ctx.save();
-    const left = this.camera.x - this.width / 2;
-    const top = this.camera.y - this.height / 2;
+    const { left, top } = this.viewportOrigin();
     ctx.translate(-left, -top);
 
-    this.renderGround(ctx, left, top);
+    this.renderGround(ctx);
 
     this.world.each([Sprite, Position], (e, s, p) => {
       const t = this.world.get(e, MovementTarget);
@@ -74,11 +73,9 @@ export class GameScene implements Scene {
     ctx.restore();
   }
 
-  private renderGround(
-    ctx: CanvasRenderingContext2D,
-    left: number,
-    top: number,
-  ): void {
+  private renderGround(ctx: CanvasRenderingContext2D): void {
+    const { left, top } = this.viewportOrigin();
+
     for (
       let row = Math.floor(top / tileSize);
       row * tileSize < top + this.height;
@@ -99,8 +96,9 @@ export class GameScene implements Scene {
   }
 
   onPointerDown(x: number, y: number): void {
-    const worldX = x - this.width / 2 + this.camera.x;
-    const worldY = y - this.height / 2 + this.camera.y;
+    const { left, top } = this.viewportOrigin();
+    const worldX = left + x;
+    const worldY = top + y;
 
     switch (this.command) {
       case "build":
@@ -112,7 +110,7 @@ export class GameScene implements Scene {
     }
   }
 
-  moveTo(x: number, y: number): void {
+  private moveTo(x: number, y: number): void {
     const existingMovement = this.world.get(this.hero, MovementTarget);
     if (existingMovement) {
       existingMovement.x = x;
@@ -122,7 +120,7 @@ export class GameScene implements Scene {
     }
   }
 
-  buildAt(x: number, y: number): void {
+  private buildAt(x: number, y: number): void {
     this.world.create(
       new Sprite("assets/House.png", 4, 1),
       new Position(x, y),
@@ -138,7 +136,13 @@ export class GameScene implements Scene {
     }
   }
 
-  toggleBuildMode(): void {
+  private toggleBuildMode(): void {
     this.command = this.command === "build" ? "move" : "build";
+  }
+
+  private viewportOrigin(): { left: number; top: number } {
+    const left = this.camera.x - this.width / 2;
+    const top = this.camera.y - this.height / 2;
+    return { left, top };
   }
 }
