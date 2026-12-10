@@ -12,6 +12,7 @@ import { updateCamera } from "./systems/camera";
 import { updateTargetMovement } from "./systems/movement";
 import { updateConstruction } from "./systems/construction";
 import { updateAnimations } from "./systems/animation";
+import { HudIcons } from "./hud";
 
 const unitSize = { width: 16, height: 16 };
 const tileSize = 16;
@@ -22,6 +23,7 @@ export class GameScene implements Scene {
   private readonly world = new World();
   private readonly dirt = new Sprite("assets/Ground-2.png");
   private readonly grassEdge = new Sprite("assets/Ground-1.png");
+  private readonly hudIcons: HudIcons;
   private camera = new Camera();
   private hero: Entity;
   private command: Command = "move";
@@ -45,6 +47,11 @@ export class GameScene implements Scene {
 
     this.hero = createOrk(this.world, width / 2, height / 2);
     this.world.add(this.hero, this.camera);
+
+    this.hudIcons = {
+      building: new Sprite("assets/House.png", 4),
+    };
+    this.hudIcons.building.frame = 3;
   }
 
   update(dt: number): void {
@@ -71,6 +78,16 @@ export class GameScene implements Scene {
     });
 
     ctx.restore();
+
+    this.renderHud(ctx);
+  }
+
+  private renderHud(ctx: CanvasRenderingContext2D): void {
+    this.hudIcons.building.render(ctx, 0, this.height - unitSize.width);
+    if (this.command === "build") {
+      ctx.strokeStyle = "yellow";
+      ctx.strokeRect(0, this.height - unitSize.width, unitSize.width, unitSize.height);
+    }
   }
 
   private renderGround(ctx: CanvasRenderingContext2D): void {
